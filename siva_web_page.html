@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>E-Mug Engineering Solutions - PRO</title>
+
+<!-- Three.js CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: radial-gradient(circle, #020617, #000);
+    color: #fff;
+}
+
+/* HEADER */
+.header {
+    padding: 15px;
+    text-align: center;
+    font-size: 26px;
+    color: #00eaff;
+    border-bottom: 1px solid #00eaff33;
+}
+
+/* LAYOUT */
+.container {
+    display: flex;
+    height: 92vh;
+}
+
+/* SIDEBAR */
+.sidebar {
+    width: 220px;
+    background: rgba(15,23,42,0.9);
+    padding: 20px;
+}
+
+.sidebar p {
+    padding: 10px;
+    cursor: pointer;
+}
+.sidebar p:hover {
+    background: #00eaff22;
+}
+
+/* MAIN */
+.main {
+    flex: 1;
+    position: relative;
+}
+
+/* CANVAS */
+#viewer {
+    width: 100%;
+    height: 100%;
+}
+
+/* RIGHT PANEL */
+.right-panel {
+    width: 280px;
+    background: rgba(15,23,42,0.95);
+    padding: 20px;
+}
+
+/* DROP ZONE */
+.drop-zone {
+    border: 2px dashed #00eaff;
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 15px;
+    border-radius: 10px;
+}
+
+.drop-zone.dragover {
+    background: #00eaff22;
+}
+
+/* BUTTON */
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    background: linear-gradient(45deg,#00eaff,#00ffa6);
+    border: none;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+button:hover {
+    box-shadow: 0 0 10px #00eaff;
+}
+
+/* STATUS */
+.status {
+    margin-top: 10px;
+    color: #00ff9d;
+    font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">⚙️ E-Mug Engineering Solutions (PRO)</div>
+
+<div class="container">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+    <p>🏠 Dashboard</p>
+    <p>📐 CAD Models</p>
+    <p>📄 JSON Files</p>
+    <p>🤖 AI Engine</p>
+</div>
+
+<!-- MAIN VIEW -->
+<div class="main">
+    <div id="viewer"></div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="right-panel">
+
+    <div class="drop-zone" id="cadDrop">
+        Drop CAD File Here
+    </div>
+
+    <div class="drop-zone" id="imgDrop">
+        Drop Reference Image
+    </div>
+
+    <button onclick="convert()">⚡ Convert to JSON</button>
+    <button onclick="download()">📥 Download JSON</button>
+
+    <div class="status" id="status">Waiting...</div>
+
+</div>
+
+</div>
+
+<script>
+// ---------------- THREE JS VIEWER ----------------
+let scene = new THREE.Scene();
+let camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+let renderer = new THREE.WebGLRenderer();
+
+renderer.setSize(window.innerWidth * 0.7, window.innerHeight);
+document.getElementById("viewer").appendChild(renderer.domElement);
+
+let geometry = new THREE.BoxGeometry();
+let material = new THREE.MeshBasicMaterial({color: 0x00eaff, wireframe:true});
+let cube = new THREE.Mesh(geometry, material);
+scene.add(cube);
+
+camera.position.z = 2;
+
+function animate() {
+    requestAnimationFrame(animate);
+    cube.rotation.x += 0.01;
+    cube.rotation.y += 0.01;
+    renderer.render(scene, camera);
+}
+animate();
+
+// ---------------- FILE HANDLING ----------------
+let cadFile = null;
+let imageFile = null;
+
+function setupDrop(id, callback) {
+    let zone = document.getElementById(id);
+
+    zone.addEventListener("dragover", e => {
+        e.preventDefault();
+        zone.classList.add("dragover");
+    });
+
+    zone.addEventListener("dragleave", () => {
+        zone.classList.remove("dragover");
+    });
+
+    zone.addEventListener("drop", e => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+
+        let file = e.dataTransfer.files[0];
+        callback(file);
+    });
+}
+
+setupDrop("cadDrop", file => {
+    cadFile = file;
+    document.getElementById("status").innerText = "CAD Uploaded";
+});
+
+setupDrop("imgDrop", file => {
+    imageFile = file;
+
+    let reader = new FileReader();
+    reader.onload = function(e) {
+        let texture = new THREE.TextureLoader().load(e.target.result);
+        cube.material = new THREE.MeshBasicMaterial({map: texture});
+    };
+    reader.readAsDataURL(file);
+
+    document.getElementById("status").innerText = "Image Uploaded";
+});
+
+// ---------------- CONVERT ----------------
+let cadJSON, imgJSON;
+
+function convert() {
+
+    if (!cadFile || !imageFile) {
+        alert("Upload both files!");
+        return;
+    }
+
+    // CAD JSON
+    cadJSON = {
+        file: cadFile.name,
+        type: "3D CAD",
+        components: ["Chassis", "Suspension"],
+        AI: "Ready for ChatGPT integration"
+    };
+
+    // Image JSON
+    imgJSON = {
+        file: imageFile.name,
+        detected: ["Lines", "Edges", "Mechanical Parts"],
+        AI: "Ready for Gemini Vision"
+    };
+
+    document.getElementById("status").innerText = "Conversion Done 🚀";
+}
+
+// ---------------- DOWNLOAD ----------------
+function download() {
+
+    if (!cadJSON || !imgJSON) {
+        alert("Convert first!");
+        return;
+    }
+
+    let blob1 = new Blob([JSON.stringify(cadJSON,null,2)]);
+    let a1 = document.createElement("a");
+    a1.href = URL.createObjectURL(blob1);
+    a1.download = "cad.json";
+    a1.click();
+
+    let blob2 = new Blob([JSON.stringify(imgJSON,null,2)]);
+    let a2 = document.createElement("a");
+    a2.href = URL.createObjectURL(blob2);
+    a2.download = "image.json";
+    a2.click();
+
+    document.getElementById("status").innerText = "Downloaded ✅";
+}
+</script>
+
+</body>
+</html>
